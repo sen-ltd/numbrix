@@ -110,3 +110,11 @@ npm run build      # production bundle
 ## License
 
 MIT
+
+<!-- sen-publish:links -->
+## Links
+
+- 🌐 Demo: https://sen.ltd/portfolio/numbrix/
+- 📝 記事: https://qiita.com/sen-ltd/items/1dfcd0253ed0055b1981
+- 📝 dev.to: https://dev.to/sendotltd/numbrix-one-number-colours-the-whole-board-and-the-ruler-rung-that-provably-pays-nothing-2j4c
+<!-- /sen-publish:links -->
