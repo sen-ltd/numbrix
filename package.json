@@ -1,0 +1,23 @@
+{
+  "name": "numbrix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Numbrix in the browser with five rule sets inside. Fill the grid with 1..n so consecutive numbers share an edge — a Hamiltonian path wearing its own labels. One given colours the whole board: the path alternates chequerboard colours, so a single number fixes the parity class of every value and deletes half of every domain. TypeScript, no runtime deps.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "generate": "vite-node tools/generate.mts",
+    "stats": "vite-node tools/stats.mts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-node": "^2.1.5",
+    "vitest": "^2.1.5"
+  },
+  "license": "MIT"
+}

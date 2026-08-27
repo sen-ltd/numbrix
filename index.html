@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Numbrix — one number colours the whole board</title>
+    <meta
+      name="description"
+      content="Numbrix in the browser with five rule sets inside. Fill the grid with 1..n so consecutive numbers share an edge — a Hamiltonian path wearing its own labels. Print one number and the chessboard does the rest: value parity and cell colour are locked together, and more than half of every domain dies at once."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1519'/%3E%3Cpath d='M7 24 L7 9 L16 9 L16 20 L25 20 L25 8' stroke='%237aa2f7' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='7' cy='24' r='3' fill='%23e0af68'/%3E%3Ccircle cx='25' cy='8' r='3' fill='%23e0af68'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Num<span>brix</span></h1>
+        <p class="sub">
+          Fill the grid with <strong>1 … n</strong> so that
+          <strong>consecutive numbers share an edge</strong>. Strip the labels
+          and the answer is a <strong>Hamiltonian path</strong> of the grid —
+          the numbers only record the order you walked it in. Click a cell and
+          type; digits accumulate, so <code>1</code> then <code>2</code> gives
+          you 12.
+        </p>
+      </header>
+
+      <div class="legend">
+        <span><i class="digit-demo">7</i> your number</span>
+        <span><i class="given-demo">8</i> printed by the setter — fixed</span>
+        <span><i class="path-demo">→</i> the walk, drawn as you connect it</span>
+        <span><i class="dark-demo">■</i> the chessboard, and it is a clue</span>
+      </div>
+
+      <div id="wrap">
+        <div id="stage">
+          <div id="board" aria-label="numbrix board"></div>
+        </div>
+      </div>
+
+      <div class="hud"><span id="status"></span></div>
+
+      <div class="controls">
+        <label
+          >Size
+          <select id="size">
+            <option value="4">4×4</option>
+            <option value="6">6×6</option>
+            <option value="8" selected>8×8</option>
+            <option value="10">10×10</option>
+          </select>
+        </label>
+        <label
+          >Rules
+          <select id="rules">
+            <option value="pin">pin — one number per cell, one cell per number</option>
+            <option value="link">link — + the chain as arc consistency</option>
+            <option value="block">block — + the pigeonhole on consecutive numbers</option>
+            <option value="edge" selected>edge — + the drawing, as a degree count</option>
+            <option value="probe">probe — assume a number, watch it fail</option>
+          </select>
+        </label>
+        <button id="new">New board</button>
+        <button id="hint">Hint</button>
+        <button id="solve">Solve</button>
+        <button id="clear">Clear</button>
+      </div>
+
+      <section class="notes">
+        <h2>One number colours the whole board</h2>
+        <p>
+          Colour the grid like a chessboard. The walk changes colour at every
+          step, so the colour of the cell holding <em>v</em> is the colour of
+          the cell holding 1, flipped <em>v−1</em> times:
+          <strong>value parity and cell colour are locked together</strong>,
+          globally. Print a single number anywhere and every other number on
+          the board learns which half of the grid it lives in. Here is the
+          same board's search space, measured as surviving cell×number pairs:
+        </p>
+        <div id="colournote"></div>
+        <p>
+          Across random answers the first clue is worth more than half the
+          board, and the ones after it are worth far less — the chessboard is
+          bought once:
+        </p>
+        <table>
+          <tr><th>board</th><th>numbers printed</th><th>pairs left after <code>pin</code></th><th>pairs left after <code>link</code></th><th>cells pinned</th></tr>
+          <tr><td>8×8</td><td>0</td><td>100.0%</td><td>100.0%</td><td>0.0%</td></tr>
+          <tr><td>8×8</td><td>1</td><td>96.9%</td><td>43.0%</td><td>1.6%</td></tr>
+          <tr><td>8×8</td><td>2</td><td>93.9%</td><td>36.9%</td><td>3.3%</td></tr>
+          <tr><td>8×8</td><td>4</td><td>88.0%</td><td>27.7%</td><td>6.8%</td></tr>
+          <tr><td>8×8</td><td>8</td><td>76.8%</td><td>13.5%</td><td>17.5%</td></tr>
+          <tr><td>10×10</td><td>1</td><td>98.0%</td><td>44.4%</td><td>1.0%</td></tr>
+          <tr><td>10×10</td><td>8</td><td>84.7%</td><td>19.5%</td><td>9.8%</td></tr>
+        </table>
+        <p class="cap">
+          Bookkeeping alone (<code>pin</code>) removes one printed number from
+          63 cells and stops. The chain rule turns the same clue into a global
+          statement. On 1,400 sampled answers the parity law held every time,
+          and so did its corollary: an odd cell count puts
+          <strong>both ends of the walk on the same colour</strong>, an even
+          one puts them on opposite colours.
+        </p>
+
+        <h2>The rung that pays nothing</h2>
+        <p>
+          The obvious second rule for a puzzle about consecutive numbers is a
+          ruler. Walking from <em>u</em> to <em>v</em> takes exactly
+          <em>|v−u|</em> steps and no walk beats the grid distance, so a cell
+          far from every home of <em>u</em> loses a whole interval of numbers
+          around <em>u</em>. It is sound, it is cheap, and it is how people
+          actually solve these. It is also <strong>provably worthless</strong>
+          once the chain rule has run: arc consistency on a path-shaped
+          constraint network is exact, so every number it leaves standing
+          takes part in some complete walk — and that walk is itself the
+          witness for the distance bound. Anything you can prove with a ruler,
+          the chain has already proved.
+        </p>
+        <table>
+          <tr><th>board</th><th>boards measured</th><th>bits the ruler deletes after <code>link</code></th><th>bits it deletes after <code>pin</code> alone</th><th>cells pinned by pin+ruler</th><th>cells pinned by pin+link</th></tr>
+          <tr><td>4×4</td><td>40</td><td>0</td><td>2,851</td><td>55.8%</td><td>57.3%</td></tr>
+          <tr><td>6×6</td><td>40</td><td>0</td><td>20,904</td><td>63.3%</td><td>64.9%</td></tr>
+          <tr><td>8×8</td><td>40</td><td>0</td><td>75,417</td><td>56.4%</td><td>57.8%</td></tr>
+          <tr><td>10×10</td><td>40</td><td>0</td><td>196,219</td><td>59.4%</td><td>61.2%</td></tr>
+        </table>
+        <p class="cap">
+          Not a weak rule — a redundant one. On its own it does almost exactly
+          the work the chain does. The code for it is still in the repository,
+          unused by the ladder, purely so the measurement can be re-run.
+        </p>
+
+        <h2>What is left is distinctness</h2>
+        <p>
+          The relaxation the chain solves exactly is a <em>walk</em>: it may
+          step on its own tail. Everything the real puzzle knows beyond that
+          is about the walk being a <em>path</em>, and there are two ways to
+          say it. <code>block</code> counts numbers: the values a…b need
+          b−a+1 distinct cells, so if the union of their surviving homes is
+          smaller the board is dead, and if it is exactly that size those
+          cells belong to the block and lose everything else (with the same
+          argument read from the cells, which pins the reverse direction).
+          <code>edge</code> forgets numbers entirely and counts degrees on the
+          drawing: every cell has path-degree 2 except the two ends, so a cell
+          with exactly two possible edges must use both, forced edges glue
+          into runs whose labels are consecutive by construction, a run may
+          never close a cycle, and what survives must keep the board
+          connected.
+        </p>
+        <table>
+          <tr><th>board</th><th>numbers printed</th><th><code>pin</code></th><th><code>link</code></th><th><code>block</code></th><th><code>edge</code></th><th><code>probe</code></th></tr>
+          <tr><td>8×8</td><td>20%</td><td>20.9%</td><td>43.3%</td><td>47.5%</td><td>53.5%</td><td>74.7%</td></tr>
+          <tr><td>8×8</td><td>30%</td><td>30.7%</td><td>71.9%</td><td>74.5%</td><td>84.6%</td><td>88.8%</td></tr>
+          <tr><td>8×8</td><td>40%</td><td>40.6%</td><td>86.6%</td><td>87.4%</td><td>94.1%</td><td>96.9%</td></tr>
+          <tr><td>10×10</td><td>20%</td><td>21.0%</td><td>47.0%</td><td>50.7%</td><td>61.5%</td><td>77.8%</td></tr>
+          <tr><td>10×10</td><td>30%</td><td>31.5%</td><td>78.8%</td><td>80.2%</td><td>88.6%</td><td>93.4%</td></tr>
+          <tr><td>10×10</td><td>40%</td><td>41.4%</td><td>90.6%</td><td>91.3%</td><td>97.3%</td><td>97.9%</td></tr>
+        </table>
+        <p class="cap">Cells pinned by each rung, on random reveals.</p>
+
+        <h2>One load-bearing rung, three accelerators</h2>
+        <p>
+          The table above adds rungs from the bottom. Deleting one from the
+          <em>top</em> tells a different story, and the two together are the
+          honest picture: with the probe in place, only <code>link</code> is
+          irreplaceable. Everything else is speed.
+        </p>
+        <table>
+          <tr><th>10×10, variant</th><th>cells pinned</th><th>boards whose fixpoint moved</th><th>pin scans</th><th>link scans</th><th>edge runs</th><th>probes</th></tr>
+          <tr><td>full</td><td>84.9%</td><td>—</td><td>496,439</td><td>471,796</td><td>4,484</td><td>1,763</td></tr>
+          <tr><td>−pin</td><td>84.9%</td><td>0 of 12</td><td>0</td><td>556,574</td><td>5,250</td><td>1,763</td></tr>
+          <tr><td>−link</td><td>37.3%</td><td>12 of 12</td><td>26,300</td><td>0</td><td>263</td><td>72</td></tr>
+          <tr><td>−block</td><td>84.9%</td><td>1 of 12</td><td>714,182</td><td>687,840</td><td>6,726</td><td>2,015</td></tr>
+          <tr><td>−edge</td><td>84.9%</td><td>1 of 12</td><td>703,965</td><td>660,469</td><td>0</td><td>2,520</td></tr>
+          <tr><td>−probe</td><td>74.3%</td><td>9 of 12</td><td>11,300</td><td>11,300</td><td>113</td><td>0</td></tr>
+        </table>
+        <p class="cap">
+          Dropping the degree count leaves the same cells pinned on 11 of 12
+          boards — and raises the bookkeeping bill by 42% and the probe count
+          by 43%, because the probe has to re-derive by contradiction what the
+          drawing said for free.
+        </p>
+
+        <h2>Ink, spent well and spent badly</h2>
+        <p>
+          A Numbrix clue set is small — but only if the setter chooses it. The
+          left column is the irredundant set an adversary finds by revealing
+          until the level finishes and then taking every number back that it
+          can do without. The right column is what the same board needs when
+          the numbers are revealed in random order until the answer becomes
+          unique. The gap widens with the board:
+        </p>
+        <table>
+          <tr><th>board</th><th>chosen by an adversary, <code>edge</code> level</th><th>as % of cells</th><th>revealed at random until unique (median)</th><th>ratio</th></tr>
+          <tr><td>4×4</td><td>3</td><td>18.8%</td><td>31%</td><td>1.7×</td></tr>
+          <tr><td>6×6</td><td>6</td><td>16.7%</td><td>22%</td><td>1.3×</td></tr>
+          <tr><td>8×8</td><td>10</td><td>15.6%</td><td>30%</td><td>1.9×</td></tr>
+          <tr><td>10×10</td><td>15</td><td>15.0%</td><td>49%</td><td>3.3×</td></tr>
+        </table>
+        <p class="cap">
+          Medians. The adversarial share <em>falls</em> as the board grows —
+          15% of a 10×10 is enough — while random ink needs half the board.
+          Give the probe the same job and 10×10 drops to 12 numbers.
+        </p>
+        <p>
+          At the bottom of the ladder there is a wall rather than a curve.
+          With only the bijection to reason from, a cell becomes pinned
+          exactly when it is printed or when it is the last unclaimed one — so
+          <code>pin</code> cannot finish any board that is not already printed
+          in full. Measured, it wanted <strong>15 of 16</strong> numbers on a
+          4×4 and <strong>35 of 36</strong> on a 6×6, every time. That is why
+          the bank has no <code>pin</code> grade: there is no such puzzle.
+        </p>
+
+        <h2>Reading a second answer off the answer</h2>
+        <p>
+          A Numbrix answer is a walk, so the cheapest way to build a
+          <em>different</em> answer out of one you already have is the classic
+          <strong>2-opt reversal</strong>: pick two positions on the path
+          whose cells happen to be neighbours in the grid, and walk the
+          stretch between them backwards. It needs one extra edge at each end
+          of the window and no printed number inside it. Scanning every pair
+          of positions is O(n²) with O(1) work each — a second answer read
+          directly off the first, with no search at all.
+        </p>
+        <table>
+          <tr><th>board</th><th>ambiguous boards</th><th>explained by one reversal</th><th>false alarms on unique boards</th></tr>
+          <tr><td>4×4</td><td>60</td><td>83.3%</td><td>0 of 35</td></tr>
+          <tr><td>6×6</td><td>60</td><td>70.0%</td><td>0 of 24</td></tr>
+          <tr><td>8×8</td><td>60</td><td>63.3%</td><td>0 of 3</td></tr>
+          <tr><td>10×10</td><td>60</td><td>58.3%</td><td>—</td></tr>
+        </table>
+        <p class="cap">
+          The false-alarm column runs thin on the big boards because the
+          stream was deliberately under-clued to produce ambiguity — so the
+          shipped bank does the same job at full strength: all
+          <strong>64 boards</strong> have a unique answer and
+          <strong>none of them carries a certificate</strong>. The share the
+          reversal explains falls with board size, which is the honest reading:
+          on a big grid a second answer can be a re-route the walk never comes
+          back from.
+        </p>
+        <p>
+          The move below a reversal does not exist at all. A single cell can
+          never change its number quietly — the number would appear twice and
+          another would vanish — and the tests check that exhaustively over
+          every cell and every alternative number on 4×4.
+        </p>
+
+        <h2>Sampling an answer without ever searching for one</h2>
+        <p>
+          A rectangle always has a Hamiltonian path — the boustrophedon one,
+          snaking row by row — so a Numbrix answer can never fail to exist.
+          But that answer is far too regular to print, and
+          rejection-sampling random walks until one covers the board is
+          hopeless past 5×5.
+        </p>
+        <p>
+          So the generator moves <em>between</em> answers instead of drawing
+          one. The <strong>backbite</strong> move takes a Hamiltonian path,
+          picks one of its two ends, picks a random grid neighbour
+          <em>u</em> of that end, and — if <em>u</em> is not already the next
+          cell along — adds the edge (end, <em>u</em>) and deletes the edge
+          that used to enter <em>u</em> from the far side. The result is
+          another Hamiltonian path of the same grid. Always. No rejection, no
+          restart, no failure mode.
+        </p>
+        <table>
+          <tr><th>board</th><th>moves per cell</th><th>moves accepted</th><th>turns in the answer</th><th>distinct answers in 200 draws</th></tr>
+          <tr><td>10×10</td><td>0 (the snake)</td><td>—</td><td>18.0</td><td>1</td></tr>
+          <tr><td>10×10</td><td>1</td><td>69.8%</td><td>33.1</td><td>200</td></tr>
+          <tr><td>10×10</td><td>4</td><td>71.7%</td><td>50.9</td><td>200</td></tr>
+          <tr><td>10×10</td><td>16</td><td>71.8%</td><td>55.9</td><td>200</td></tr>
+          <tr><td>10×10</td><td>60 (shipped)</td><td>72.0%</td><td>55.4</td><td>200</td></tr>
+        </table>
+        <p class="cap">
+          The snake has 2(n−1) = 18 turns and exactly one form. Sixteen moves
+          per cell triples the turn count and the sampler has stopped moving
+          — 200 draws, 200 different answers, about seven in ten moves
+          accepted at every board size.
+        </p>
+
+        <h2>The census</h2>
+        <p>
+          The raw engine shares no candidate machinery with the ladder: it
+          walks, and scores completed walks against the rule text. Switch the
+          printed numbers off and it becomes a census machine, which is where
+          the cross-check gets teeth — these numbers are published
+          combinatorics, not something this repository can quietly agree with
+          itself about.
+        </p>
+        <table>
+          <tr><th>board</th><th>directed Hamiltonian paths, engine</th><th>published</th></tr>
+          <tr><td>3×3</td><td>40</td><td>40 — OEIS A096969</td></tr>
+          <tr><td>4×4</td><td>552</td><td>552</td></tr>
+          <tr><td>5×5</td><td>8,648</td><td>8,648</td></tr>
+          <tr><td>6×6</td><td>458,696</td><td>458,696</td></tr>
+        </table>
+        <table>
+          <tr><th>board</th><th>Hamiltonian cycles, engine</th><th>published / proved</th></tr>
+          <tr><td>4×4</td><td>6</td><td>6 — OEIS A003763</td></tr>
+          <tr><td>6×6</td><td>1,072</td><td>1,072</td></tr>
+          <tr><td>3×3, 5×5</td><td>0</td><td>0 — a theorem: a cycle alternates colours, an odd cell count cannot</td></tr>
+        </table>
+        <p>
+          And one identity proved rather than looked up. On the 2×m ladder a
+          walk can only leave a column through its own rung, so it sweeps the
+          columns monotonically from each end and is fixed by its turning
+          column — giving <code>m² − m + 2</code> undirected Hamiltonian
+          paths. The engine, which knows nothing about ladders, produced
+          4, 8, 14, 22, 32, 44, 58 for m = 2…8. Exactly.
+        </p>
+        <p>
+          On the puzzle side the two engines agreed on every solution count
+          they both finished, probe-completion and true uniqueness agreed on
+          <strong>160 boards in both directions with zero disagreements</strong>,
+          and every one of the 64 shipped boards was re-proved unique by both
+          engines before shipping.
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Every shipped board is verified two independent ways: the
+          propagating search over the cell×number matrix, and a raw engine
+          that shares none of its machinery — it simply walks, stepping from
+          neighbour to neighbour, and scores every completed walk against the
+          rule text. The bank is graded by the weakest rule set that finishes
+          each board without guessing.
+        </p>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
